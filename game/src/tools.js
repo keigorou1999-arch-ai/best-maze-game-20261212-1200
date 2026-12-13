@@ -1,7 +1,7 @@
 // The two tools that change the route: a pick that breaks a cracked wall into a new passage, and a
 // driftwood plank that lifts one floor cell clear of the tide by PLANK_RAISE.
 import { PLANK_RAISE, DEEP } from './config.js';
-import { FLOOR, CRACK } from './mazeGen.js';
+import { FLOOR, CRACK, deadBranches } from './mazeGen.js';
 import { bfs } from './pathfind.js';
 import { note, effect, playerCell } from './dive.js';
 import { floorHeight } from './terrain.js';
@@ -38,6 +38,7 @@ export function usePick(dive, target = facingCell(dive)) {
   dive.tools.pick -= 1;
   dive.used.pick += 1;
   level.distToExit = bfs(level.size, level.exit, (i) => level.grid[i] === FLOOR).dist;
+  level.stillAir = deadBranches(level.grid, level.size, new Set([level.start, level.exit]));
   effect(dive, 'dust', target, 0.8);
   dive.events.push('pick');
   note(dive, 'The wall gives. A new way through.');

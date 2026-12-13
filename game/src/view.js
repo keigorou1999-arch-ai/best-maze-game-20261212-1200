@@ -88,6 +88,12 @@ function drawWall(ctx, level, i, x, y, sx, sy, light) {
   }
   ctx.fillStyle = 'rgba(255,255,255,0.04)';
   ctx.fillRect(sx + 4 + cellHash(x, y, 3) * 20, sy + 5 + cellHash(x, y, 4) * 14, 10, 6);
+  // A pale rim wherever the rock meets open floor, so corridors read at any size.
+  ctx.fillStyle = light > 0.9 ? 'rgba(200,214,220,0.5)' : 'rgba(200,214,220,0.28)';
+  const open = (n) => level.grid[n] === FLOOR;
+  if (y > 0 && open(i - s)) ctx.fillRect(sx, sy, U, 3);
+  if (x > 0 && open(i - 1)) ctx.fillRect(sx, sy, 3, U);
+  if (x + 1 < s && open(i + 1)) ctx.fillRect(sx + U - 3, sy, 3, U);
   if (level.grid[i] === CRACK) {
     ctx.strokeStyle = light > 0.9 ? COLORS.crack : '#857d6f';
     ctx.lineWidth = 2;
@@ -129,6 +135,47 @@ function drawWater(ctx, level, i, x, y, sx, sy, tide, time, light) {
   ctx.stroke();
 }
 
+/**
+ * The draft. Sea air moves through passages that go somewhere, in streaks toward the beacon; in a
+ * dead-end branch it is still, and the rock there looks cold. You feel a dead end before you walk it.
+ */
+function drawAir(ctx, level, i, x, y, sx, sy, time) {
+  if (level.stillAir[i]) {
+    ctx.fillStyle = 'rgba(34,52,70,0.4)';
+    ctx.fillRect(sx, sy, U, U);
+    ctx.fillStyle = 'rgba(190,210,225,0.18)';
+    ctx.fillRect(sx + U / 2 - 1.5, sy + U / 2 - 1.5, 3, 3);
+    return;
+  }
+  const d = level.distToExit[i];
+  if (d < 0) return;
+  const s = level.size;
+  let dir = null;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const n = i + dy * s + dx;
+    if (level.grid[n] === FLOOR && level.distToExit[n] === d - 1) dir = [dx, dy];
+  }
+  if (d < 16) {
+    ctx.fillStyle = `rgba(240,181,69,${0.16 * (1 - d / 16)})`;
+    ctx.fillRect(sx, sy, U, U);
+  }
+  if (!dir) return;
+  ctx.strokeStyle = 'rgba(250,242,222,0.8)';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  for (let k = 0; k < 2; k += 1) {
+    const t = (time * 0.9 + k * 0.5 + cellHash(x, y, 5) * 0.5) % 1;
+    const along = -U / 2 + t * U;
+    const side = (k === 0 ? -1 : 1) * (6 + cellHash(x, y, k + 11) * 6);
+    const cx = sx + U / 2 + dir[0] * along + dir[1] * side;
+    const cy = sy + U / 2 + dir[1] * along + dir[0] * side;
+    ctx.moveTo(cx - dir[0] * 6, cy - dir[1] * 6);
+    ctx.lineTo(cx + dir[0] * 6, cy + dir[1] * 6);
+  }
+  ctx.stroke();
+}
+
 function drawPlank(ctx, sx, sy) {
   ctx.fillStyle = COLORS.wood;
   for (let k = 0; k < 3; k += 1) ctx.fillRect(sx + 4, sy + 6 + k * 10, U - 8, 8);
@@ -163,16 +210,19 @@ function drawItem(ctx, kind, sx, sy, time) {
   }
 }
 
-function drawBeacon(ctx, sx, sy, time, lit) {
+function drawBeacon(ctx, sx, sy, time, lit, charted) {
   const cx = sx + U / 2;
   const cy = sy + U / 2;
-  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, U * 2.2);
-  glow.addColorStop(0, `rgba(240,181,69,${lit ? 0.75 : 0.45})`);
+  const reach = U * (charted ? 2.2 : 3.2);
+  const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, reach);
+  glow.addColorStop(0, `rgba(240,181,69,${lit ? 0.8 : 0.5})`);
   glow.addColorStop(1, 'rgba(240,181,69,0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(cx - U * 2.2, cy - U * 2.2, U * 4.4, U * 4.4);
-  ctx.fillStyle = '#5a4a3a';
-  for (let k = 0; k < 4; k += 1) ctx.fillRect(sx + 6 + k * 2, sy + 30 - k * 7, U - 12 - k * 4, 6);
+  ctx.fillRect(cx - reach, cy - reach, reach * 2, reach * 2);
+  if (charted) {
+    ctx.fillStyle = '#5a4a3a';
+    for (let k = 0; k < 4; k += 1) ctx.fillRect(sx + 6 + k * 2, sy + 30 - k * 7, U - 12 - k * 4, 6);
+  }
   ctx.fillStyle = COLORS.beacon;
   ctx.beginPath(); ctx.arc(cx, sy + 10, 6 + Math.sin(time * 4) * 1, 0, Math.PI * 2); ctx.fill();
 }
@@ -195,7 +245,10 @@ function drawPlayer(ctx, px, py, dive, time) {
   ctx.fillStyle = COLORS.player;
   ctx.strokeStyle = COLORS.playerDark;
   ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.arc(cx, cy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,248,232,0.9)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, 17.5, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = '#e7d7b8';
   ctx.beginPath(); ctx.arc(cx + fx * 4, cy + fy * 4, 5, 0, Math.PI * 2); ctx.fill();
   const lx = cx + fx * 15 + fy * 6;
@@ -289,10 +342,7 @@ export function drawView(ctx, game, screenRect, hover = -1) {
         drawWater(ctx, level, i, x, y, sx, sy, tide, time, light);
         const item = level.items.get(i);
         if (item) drawItem(ctx, item, sx, sy, time);
-        if (dive.visible[i] && level.distToExit[i] >= 0 && level.distToExit[i] < 16) {
-          ctx.fillStyle = `rgba(240,181,69,${0.2 * (1 - level.distToExit[i] / 16)})`;
-          ctx.fillRect(sx, sy, U, U);
-        }
+        if (dive.visible[i]) drawAir(ctx, level, i, x, y, sx, sy, time);
       } else {
         drawWall(ctx, level, i, x, y, sx, sy, light);
       }
@@ -300,7 +350,8 @@ export function drawView(ctx, game, screenRect, hover = -1) {
   }
   const ex = level.exit % size;
   const ey = Math.floor(level.exit / size);
-  if (dive.seen[level.exit]) drawBeacon(ctx, rect.x + ex * U - cam.x, rect.y + ey * U - cam.y, time, dive.finishedAt !== null);
+  // A beacon is a light: you see its glow across uncharted rock long before you see the steps.
+  drawBeacon(ctx, rect.x + ex * U - cam.x, rect.y + ey * U - cam.y, time, dive.finishedAt !== null, dive.seen[level.exit]);
 
   if (dive.autoPath.length > 0) {
     ctx.fillStyle = 'rgba(236,230,214,0.8)';
@@ -336,8 +387,49 @@ export function drawView(ctx, game, screenRect, hover = -1) {
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   drawEffects(ctx, dive, cam, rect);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  drawBeaconPointer(ctx, dive, screenRect, screenCam);
   drawNotes(ctx, dive, screenRect);
   ctx.restore();
+}
+
+/** When the beacon is off screen, an amber marker at the view's edge points the way to it. */
+function drawBeaconPointer(ctx, dive, rect, cam) {
+  const { level } = dive;
+  const tile = tileSize(level);
+  const bx = rect.x + (level.exit % level.size) * tile - cam.x + tile / 2;
+  const by = rect.y + Math.floor(level.exit / level.size) * tile - cam.y + tile / 2;
+  const margin = 34;
+  if (bx > rect.x + margin && bx < rect.x + rect.w - margin && by > rect.y + margin && by < rect.y + rect.h - margin) return;
+  const pos = playerDrawPos(dive);
+  const px = rect.x + pos.x * tile - cam.x + tile / 2;
+  const py = rect.y + pos.y * tile - cam.y + tile / 2;
+  const angle = Math.atan2(by - py, bx - px);
+  const halfW = rect.w / 2 - margin;
+  const halfH = rect.h / 2 - margin;
+  const scale = Math.min(halfW / Math.abs(Math.cos(angle) || 1e-6), halfH / Math.abs(Math.sin(angle) || 1e-6));
+  const mx = rect.x + rect.w / 2 + Math.cos(angle) * scale;
+  const my = rect.y + rect.h / 2 + Math.sin(angle) * scale;
+  ctx.save();
+  ctx.translate(mx, my);
+  ctx.fillStyle = 'rgba(16,19,21,0.75)';
+  ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = COLORS.beacon;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.rotate(angle);
+  ctx.fillStyle = COLORS.beacon;
+  ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(2, -8); ctx.lineTo(2, 8); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  const steps = level.distToExit[dive.player.y * level.size + dive.player.x];
+  ctx.font = `700 13px ${FONT_SANS}`;
+  ctx.fillStyle = COLORS.beacon;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  const label = steps >= 0 ? `BEACON · ${steps} cells` : 'BEACON';
+  const ly = my + (my > rect.y + rect.h / 2 ? -32 : 32);
+  const lx = Math.max(rect.x + 60, Math.min(rect.x + rect.w - 60, mx));
+  ctx.fillText(label, lx, ly);
+  ctx.textAlign = 'left';
 }
 
 /** The latest notes as paper strips along the bottom of the view. */

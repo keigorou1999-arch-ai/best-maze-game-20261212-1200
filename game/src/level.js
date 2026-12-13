@@ -2,7 +2,7 @@
 // shaped so low water always opens a way through and high water always closes the short one.
 import { COVES, HEIGHT_MAX, DEEP } from './config.js';
 import { createRng, shuffle } from './rng.js';
-import { carveMaze, braid, markCracks, findDeadEnds, floorNear, FLOOR } from './mazeGen.js';
+import { carveMaze, braid, markCracks, findDeadEnds, floorNear, deadBranches, FLOOR } from './mazeGen.js';
 import { buildHeights, placeCairns } from './terrain.js';
 import { bfs, pathTo, tidePlan } from './pathfind.js';
 import { tideRules } from './tide.js';
@@ -47,6 +47,7 @@ export function buildCove(index, seed) {
     items: new Map(),
     deadEnds: new Set(),
     distToExit: null,
+    stillAir: null,
     par: 0,
   };
   closeHighWaterRoute(level, rng);
@@ -59,6 +60,7 @@ export function buildCove(index, seed) {
 
   const fromExit = bfs(size, exit, (i) => grid[i] === FLOOR);
   level.distToExit = fromExit.dist;
+  level.stillAir = deadBranches(grid, size, new Set([start, exit]));
   const shortest = fromExit.dist[start];
   // Par: the best a surveyor who already knew the chart could do, plus time to find the way.
   const ideal = tidePlan(level, start, 0, exit, (i) => grid[i] === FLOOR, tideRules(level));

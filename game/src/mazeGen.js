@@ -127,3 +127,29 @@ export function floorNear(grid, size, cx, cy, rng) {
   }
   return best;
 }
+
+/**
+ * Floor cells that lie in dead-end branches: prune every dead end, then whatever became one, until
+ * only passages that go somewhere are left. `keep` cells (start, beacon) are never pruned.
+ */
+export function deadBranches(grid, size, keep) {
+  const pruned = new Uint8Array(size * size);
+  const degree = new Uint8Array(size * size);
+  const queue = [];
+  for (let i = 0; i < grid.length; i += 1) {
+    if (grid[i] !== FLOOR) continue;
+    degree[i] = floorNeighbours(grid, size, i).length;
+    if (degree[i] <= 1 && !keep.has(i)) queue.push(i);
+  }
+  while (queue.length > 0) {
+    const i = queue.pop();
+    if (pruned[i]) continue;
+    pruned[i] = 1;
+    for (const n of floorNeighbours(grid, size, i)) {
+      if (pruned[n] || keep.has(n)) continue;
+      degree[n] -= 1;
+      if (degree[n] <= 1) queue.push(n);
+    }
+  }
+  return pruned;
+}

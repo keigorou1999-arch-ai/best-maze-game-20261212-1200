@@ -33,7 +33,7 @@ export const PLANK_RAISE = 3;
  */
 export const COVES = [
   { name: 'Limpet Steps', size: 19, period: 48, low: 0.6, high: 4.2, bowl: 0, pick: 1, plank: 1, pickups: 1,
-    why: 'A gentle tide. Learn to read the chart before the water does.' },
+    why: 'A gentle tide. Feel the draft: air only moves in passages that go somewhere.' },
   { name: 'Gullwing Cut', size: 23, period: 44, low: 0.8, high: 4.7, bowl: 0, pick: 1, plank: 1, pickups: 2,
     why: 'The flood reaches the middle shelf. Low passages stay shut for longer.' },
   { name: 'Brine Hollow', size: 27, period: 40, low: 1.0, high: 5.1, bowl: 0.45, pick: 1, plank: 2, pickups: 2,

@@ -59,6 +59,11 @@ export function drawChart(ctx, game, rect, hover = -1) {
       const h = floorHeight(level, i);
       ctx.fillStyle = CHART_TINTS[Math.min(9, Math.floor(h))];
       ctx.fillRect(x, y, cs, cs);
+      if (level.stillAir[i] && dive.seen[i]) {
+        // A branch you've seen that goes nowhere: washed grey, so the chart steers you off it.
+        ctx.fillStyle = 'rgba(120,124,118,0.35)';
+        ctx.fillRect(x, y, cs, cs);
+      }
       const depth = tide - h;
       if (depth > 0) {
         ctx.fillStyle = `rgba(52,112,128,${0.35 + Math.min(0.4, depth * 0.2)})`;

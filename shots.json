@@ -1,0 +1,6 @@
+[
+  { "name": "1-flood.jpg", "query": "?shot=play&seed=18" },
+  { "name": "2-tally.jpg", "query": "?shot=final&seed=18" },
+  { "name": "3-tools.jpg", "query": "?shot=tools&seed=18" },
+  { "name": "4-title.jpg", "query": "?shot=title&seed=18" }
+]
